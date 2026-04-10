@@ -1,11 +1,16 @@
 import { PanelExtensionContext } from "@foxglove/extension";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { produce } from "immer";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { PanelState } from "./useSettingsPanel";
+
+const SPEED_ADJUST_FACTOR = 0.1; // 10% per keystroke
+const SPEED_ADJUST_KEYS = new Set(["p", "/", "'", ";"]);
 
 export function useKeyboardControl(
   context: PanelExtensionContext,
   state: PanelState,
+  setState: React.Dispatch<React.SetStateAction<PanelState>>,
 ): {
   pressedKeys: Set<string>;
 } {
@@ -41,15 +46,30 @@ export function useKeyboardControl(
     };
   }, [context, state.data.targetTopic]);
 
+  // Speed adjustment handler (one-shot on keydown, no repeat)
+  const handleSpeedAdjust = useCallback(
+    (key: string) => {
+      setState(
+        produce((draft) => {
+          if (key === "p") {
+            draft.data.linearSpeedMeter *= 1 + SPEED_ADJUST_FACTOR;
+          } else if (key === "/") {
+            draft.data.linearSpeedMeter *= 1 - SPEED_ADJUST_FACTOR;
+          } else if (key === "'") {
+            draft.data.angularSpeedRad *= 1 + SPEED_ADJUST_FACTOR;
+          } else if (key === ";") {
+            draft.data.angularSpeedRad *= 1 - SPEED_ADJUST_FACTOR;
+          }
+        }),
+      );
+    },
+    [setState],
+  );
+
   // Handle keydown and keyup events
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!state.data.enabled) {
-        return;
-      }
-
-      const key = event.key.toLowerCase();
-      if (!"qweasduiojkl".includes(key)) {
         return;
       }
 
@@ -58,9 +78,22 @@ export function useKeyboardControl(
         return;
       }
 
+      const key = event.key;
+
+      // Speed adjustment keys (case-sensitive, one-shot)
+      if (SPEED_ADJUST_KEYS.has(key)) {
+        handleSpeedAdjust(key);
+        return;
+      }
+
+      const lowerKey = key.toLowerCase();
+      if (!"qweasduiojkl".includes(lowerKey)) {
+        return;
+      }
+
       setPressedKeys((prev) => {
         const newKeys = new Set(prev);
-        newKeys.add(key);
+        newKeys.add(lowerKey);
 
         prevPressedKeysSize.current = newKeys.size;
 
@@ -90,7 +123,7 @@ export function useKeyboardControl(
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [state.data.enabled]);
+  }, [state.data.enabled, handleSpeedAdjust]);
 
   // Publish Twist messages based on pressed keys
   useEffect(() => {

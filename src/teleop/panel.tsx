@@ -13,7 +13,7 @@ function TeleopPanel({ context }: { context: PanelExtensionContext }): ReactElem
   const [renderDone, setRenderDone] = useState<(() => void) | undefined>();
   const [topics, setTopics] = useState<readonly Topic[] | undefined>(() => []);
   const { state, setState } = useSettingsPanel(context, topics);
-  const { pressedKeys } = useKeyboardControl(context, state);
+  const { pressedKeys } = useKeyboardControl(context, state, setState);
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useLayoutEffect(() => {
