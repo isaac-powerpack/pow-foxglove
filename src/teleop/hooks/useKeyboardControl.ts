@@ -80,9 +80,29 @@ export function useKeyboardControl(
 
       const key = event.key;
 
-      // Speed adjustment keys (case-sensitive, one-shot)
+      // Spacebar — stop: publish zero velocity and clear all movement keys
+      if (key === " ") {
+        event.preventDefault();
+        if (state.data.targetTopic) {
+          context.publish?.(state.data.targetTopic, {
+            linear: { x: 0.0, y: 0.0, z: 0.0 },
+            angular: { x: 0.0, y: 0.0, z: 0.0 },
+          });
+        }
+        // Keep spacebar in pressedKeys while held for visual feedback
+        setPressedKeys(new Set([" "]));
+        prevPressedKeysSize.current = 0;
+        return;
+      }
+
+      // Speed adjustment keys (case-sensitive, one-shot action + visual feedback while held)
       if (SPEED_ADJUST_KEYS.has(key)) {
         handleSpeedAdjust(key);
+        setPressedKeys((prev) => {
+          const newKeys = new Set(prev);
+          newKeys.add(key);
+          return newKeys;
+        });
         return;
       }
 
@@ -106,11 +126,34 @@ export function useKeyboardControl(
         return;
       }
 
-      const key = event.key.toLowerCase();
-      if ("qweasduiojkl".includes(key)) {
+      const key = event.key;
+
+      // Release spacebar
+      if (key === " ") {
+        setPressedKeys((prev) => {
+          const newKeys = new Set(prev);
+          newKeys.delete(" ");
+          return newKeys;
+        });
+        return;
+      }
+
+      // Release speed adjustment keys
+      if (SPEED_ADJUST_KEYS.has(key)) {
         setPressedKeys((prev) => {
           const newKeys = new Set(prev);
           newKeys.delete(key);
+          return newKeys;
+        });
+        return;
+      }
+
+      // Release movement keys
+      const lowerKey = key.toLowerCase();
+      if ("qweasduiojkl".includes(lowerKey)) {
+        setPressedKeys((prev) => {
+          const newKeys = new Set(prev);
+          newKeys.delete(lowerKey);
           prevPressedKeysSize.current = newKeys.size;
           return newKeys;
         });
@@ -123,7 +166,7 @@ export function useKeyboardControl(
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [state.data.enabled, handleSpeedAdjust]);
+  }, [state.data.enabled, state.data.targetTopic, context, handleSpeedAdjust]);
 
   // Publish Twist messages based on pressed keys
   useEffect(() => {

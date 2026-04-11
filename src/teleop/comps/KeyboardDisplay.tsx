@@ -27,15 +27,17 @@ function MiniKey({
   y,
   size,
   theme,
+  isPressed = false,
 }: {
   label: string;
   x: number;
   y: number;
   size: number;
   theme: "light" | "dark";
+  isPressed?: boolean;
 }): React.ReactElement {
-  const style = keyPalette(theme).key.default;
-  const textColor = keyPalette(theme).text.default;
+  const style = isPressed ? keyPalette(theme).key.pressed : keyPalette(theme).key.default;
+  const textColor = isPressed ? keyPalette(theme).text.pressed : keyPalette(theme).text.default;
   const cornerRadius = size * 0.2;
   const fontSize = size * 0.5;
 
@@ -168,9 +170,55 @@ export function KeyboardDisplayLayer({
             x={startX + columnWidth + columnSpacing}
           />
 
-          {/* Speed guide — linear speed row */}
+          {/* Speed guide — spacebar stop row (first) */}
           <Group y={guideStartY}>
-            <MiniKey label="p" x={guideRowX} y={0} size={miniKeySize} theme={theme} />
+            {(() => {
+              const isSpacePressed = pressedKeys?.has(" ") ?? false;
+              const spaceKeyStyle = isSpacePressed
+                ? keyPalette(theme).key.pressed
+                : keyPalette(theme).key.default;
+              const spaceTextColor = isSpacePressed
+                ? keyPalette(theme).text.pressed
+                : keyPalette(theme).text.default;
+              return (
+                <>
+                  <Rect
+                    x={guideRowX}
+                    y={0}
+                    width={miniKeySize * 3 + miniKeyGap * 2}
+                    height={miniKeySize}
+                    cornerRadius={miniKeySize * 0.2}
+                    fill={spaceKeyStyle.fill}
+                    stroke={spaceKeyStyle.stroke}
+                    strokeWidth={spaceKeyStyle.strokeWidth}
+                  />
+                  <Text
+                    text="SPACE"
+                    fontSize={miniKeySize * 0.45}
+                    fontStyle="bold"
+                    fill={spaceTextColor}
+                    width={miniKeySize * 3 + miniKeyGap * 2}
+                    height={miniKeySize}
+                    align="center"
+                    verticalAlign="middle"
+                    x={guideRowX}
+                    y={0}
+                  />
+                </>
+              );
+            })()}
+            <Text
+              text="stop or brake"
+              fontSize={guideFontSize}
+              fill={textFill}
+              x={guideRowX + miniKeySize * 3 + miniKeyGap * 2 + miniKeyGap * 2}
+              y={(miniKeySize - guideFontSize) / 2}
+            />
+          </Group>
+
+          {/* Speed guide — linear speed row */}
+          <Group y={guideStartY + guideLineHeight}>
+            <MiniKey label="p" x={guideRowX} y={0} size={miniKeySize} theme={theme} isPressed={pressedKeys?.has("p") ?? false} />
             <Text
               text="or"
               fontSize={guideFontSize}
@@ -184,6 +232,7 @@ export function KeyboardDisplayLayer({
               y={0}
               size={miniKeySize}
               theme={theme}
+              isPressed={pressedKeys?.has("/") ?? false}
             />
             <Text
               text={linearDesc}
@@ -195,8 +244,8 @@ export function KeyboardDisplayLayer({
           </Group>
 
           {/* Speed guide — angular speed row */}
-          <Group y={guideStartY + guideLineHeight}>
-            <MiniKey label="'" x={guideRowX} y={0} size={miniKeySize} theme={theme} />
+          <Group y={guideStartY + guideLineHeight * 2}>
+            <MiniKey label="'" x={guideRowX} y={0} size={miniKeySize} theme={theme} isPressed={pressedKeys?.has("'") ?? false} />
             <Text
               text="or"
               fontSize={guideFontSize}
@@ -210,6 +259,7 @@ export function KeyboardDisplayLayer({
               y={0}
               size={miniKeySize}
               theme={theme}
+              isPressed={pressedKeys?.has(";") ?? false}
             />
             <Text
               text={angularDesc}
